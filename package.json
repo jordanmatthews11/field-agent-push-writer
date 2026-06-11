@@ -1,0 +1,14 @@
+{
+  "name": "field-agent-push-writer",
+  "version": "1.0.0",
+  "description": "Generate push notifications to encourage Field Agents to complete surveys. Fully offline, no API key required.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

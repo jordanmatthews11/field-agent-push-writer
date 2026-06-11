@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Field Agent Push Writer</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --card: #181b22;
+        --border: #2a2f3a;
+        --text: #e7eaf0;
+        --muted: #9aa3b2;
+        --accent: #4f8cff;
+        --accent-hover: #3d76e0;
+        --good: #2ec27e;
+        --warn: #ffb454;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+      header h1 { margin: 0 0 4px; font-size: 24px; }
+      header p { margin: 0 0 28px; color: var(--muted); }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+      .hint { font-weight: 400; color: var(--muted); }
+      input, textarea, select {
+        width: 100%;
+        background: #0f1115;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        padding: 10px 12px;
+        font-size: 14px;
+        font-family: inherit;
+        margin-bottom: 16px;
+      }
+      input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+      textarea { resize: vertical; min-height: 64px; }
+      .row { display: flex; gap: 16px; }
+      .row > div { flex: 1; }
+      .btns { display: flex; gap: 10px; align-items: center; }
+      button {
+        background: var(--accent);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 12px 20px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      button:hover { background: var(--accent-hover); }
+      button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+      button.secondary:hover { background: #0f1115; }
+      #results { margin-top: 8px; }
+      .notif {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+      }
+      .angle-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); margin-bottom: 8px; }
+      .notif-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+      .notif-body { color: var(--text); font-size: 14px; }
+      .notif-meta { color: var(--muted); font-size: 12px; margin-top: 10px; display: flex; align-items: center; gap: 12px; }
+      .over { color: var(--warn); }
+      .copy-btn {
+        background: transparent; border: 1px solid var(--border); color: var(--muted);
+        padding: 5px 12px; font-size: 12px; font-weight: 600; border-radius: 6px;
+      }
+      .copy-btn:hover { background: #0f1115; color: var(--text); }
+      .copy-btn.copied { color: var(--good); border-color: var(--good); }
+      .error { color: #ff6b6b; font-size: 14px; margin-top: 4px; }
+      .empty { color: var(--muted); font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Field Agent Push Writer</h1>
+        <p>Generate push notifications that encourage Agents to complete a survey in the Field Agent app. Runs fully offline — no account or API key needed.</p>
+      </header>
+
+      <form id="form" class="card">
+        <div class="row">
+          <div>
+            <label for="jobName">Job name <span class="hint">(required)</span></label>
+            <input id="jobName" name="jobName" placeholder="e.g. Red Bull Audit" required />
+          </div>
+          <div>
+            <label for="bounty">Bounty <span class="hint">(required)</span></label>
+            <input id="bounty" name="bounty" placeholder="e.g. $4.00" required />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="count">Number of variants</label>
+            <select id="count" name="count">
+              <option value="3" selected>3</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+              <option value="6">6</option>
+            </select>
+          </div>
+          <div>
+            <label for="tone">Tone <span class="hint">(optional)</span></label>
+            <select id="tone" name="tone">
+              <option value="upbeat" selected>Upbeat (default)</option>
+              <option value="friendly">Friendly / casual</option>
+              <option value="urgent">Urgent</option>
+              <option value="professional">Professional</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="extraContext">Extra context <span class="hint">(optional — short detail like location or time estimate)</span></label>
+        <textarea id="extraContext" name="extraContext" placeholder="e.g. Takes about 5 minutes."></textarea>
+
+        <div class="btns">
+          <button type="submit" id="submitBtn">Generate notifications</button>
+          <button type="button" id="regenBtn" class="secondary" style="display:none">Regenerate</button>
+        </div>
+        <div id="formError" class="error"></div>
+      </form>
+
+      <div id="results">
+        <p class="empty">Your generated notifications will appear here.</p>
+      </div>
+    </div>
+
+    <script>
+      // ---- Local template-based generator (no network calls) ----
+      const TITLE_MAX = 45;
+      const BODY_MAX = 140;
+
+      // Each angle has its own title + body templates. {job} and {bounty} are filled in.
+      const ANGLES = {
+        money: {
+          label: "Money-first",
+          titles: ["Earn {bounty} today", "{bounty} is waiting", "Get paid {bounty}", "Cash in: {bounty}"],
+          bodies: [
+            "Complete the {job} and pocket {bounty}. Open the app to claim it.",
+            "There's {bounty} on the table for the {job}. Claim it now.",
+            "Knock out the {job} and earn {bounty} — straight to your account.",
+          ],
+        },
+        ease: {
+          label: "Quick & easy",
+          titles: ["Quick {bounty} job", "Fast cash: {bounty}", "{bounty} in minutes", "Easy {bounty}"],
+          bodies: [
+            "The {job} is quick and simple — finish it for {bounty}.",
+            "Got a few minutes? The {job} pays {bounty}.",
+            "Simple job, real reward: the {job} for {bounty}.",
+          ],
+        },
+        urgency: {
+          label: "Urgency",
+          titles: ["Don't miss {bounty}", "{job} closing soon", "Claim {bounty} now", "Last call: {bounty}"],
+          bodies: [
+            "The {job} won't be open for long. Claim your {bounty} today.",
+            "Time's running out on the {job} — grab your {bounty} before it's gone.",
+            "Act fast: the {job} is live and {bounty} is up for grabs.",
+          ],
+        },
+        location: {
+          label: "Location",
+          titles: ["{bounty} near you", "A job's nearby", "{bounty} close by", "Job near you"],
+          bodies: [
+            "There's a {job} close by paying {bounty}. Open the app to find it.",
+            "A {job} just opened near you — earn {bounty} on your next trip out.",
+            "Heading out? The {job} nearby pays {bounty}.",
+          ],
+        },
+        impact: {
+          label: "Impact",
+          titles: ["Your work matters", "Be the eyes on the ground", "Make it count", "Shape the shelves"],
+          bodies: [
+            "Your insights on the {job} make a real difference — and earn you {bounty}.",
+            "Brands count on Agents like you. Complete the {job} and earn {bounty}.",
+            "Share what you see on the {job} and get {bounty} for your time.",
+          ],
+        },
+        appreciation: {
+          label: "Appreciation",
+          titles: ["A job, just for you", "Ready for your next one?", "We've got a job for you", "Your next opportunity"],
+          bodies: [
+            "You're one of our trusted Agents — the {job} is ready and pays {bounty}.",
+            "Thanks for being a top Agent! The {job} is open for {bounty}.",
+            "Your next opportunity: the {job} for {bounty}. Tap to get started.",
+          ],
+        },
+      };
+
+      // Order in which angles are picked, so the first few variants feel strongest.
+      const ANGLE_ORDER = ["money", "ease", "urgency", "location", "impact", "appreciation"];
+
+      const TONE_EMOJI = { upbeat: "", friendly: "🎉", urgent: "⏰", professional: "" };
+
+      function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+      function fill(str, vars) { return str.replace(/\{job\}/g, vars.job).replace(/\{bounty\}/g, vars.bounty); }
+
+      function generate({ job, bounty, count, tone, context }) {
+        const vars = { job: job.trim(), bounty: bounty.trim() };
+        const ctx = (context || "").trim();
+        const emoji = TONE_EMOJI[tone] || "";
+
+        // For urgent tone, bias the first slot toward the urgency angle.
+        let order = [...ANGLE_ORDER];
+        if (tone === "urgent") order = ["urgency", ...order.filter((a) => a !== "urgency")];
+
+        const out = [];
+        for (let i = 0; i < count; i++) {
+          const angleKey = order[i % order.length];
+          const angle = ANGLES[angleKey];
+
+          let title = fill(pick(angle.titles), vars);
+          if (emoji && title.length + emoji.length + 1 <= TITLE_MAX) title = `${title} ${emoji}`;
+
+          let body = fill(pick(angle.bodies), vars);
+          // Append the short context as a second sentence if it fits.
+          if (ctx) {
+            const withCtx = `${body} ${ctx}`;
+            if (withCtx.length <= BODY_MAX) body = withCtx;
+          }
+
+          out.push({ angle: angle.label, title, body });
+        }
+        return out;
+      }
+
+      // ---- UI wiring ----
+      const form = document.getElementById("form");
+      const results = document.getElementById("results");
+      const formError = document.getElementById("formError");
+      const regenBtn = document.getElementById("regenBtn");
+
+      function run() {
+        formError.textContent = "";
+        const job = form.jobName.value;
+        const bounty = form.bounty.value;
+        if (!job.trim()) { formError.textContent = "Job name is required."; return; }
+        if (!bounty.trim()) { formError.textContent = "Bounty is required."; return; }
+
+        const notifications = generate({
+          job,
+          bounty,
+          count: parseInt(form.count.value, 10) || 3,
+          tone: form.tone.value,
+          context: form.extraContext.value,
+        });
+        render(notifications);
+        regenBtn.style.display = "inline-block";
+      }
+
+      form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
+      regenBtn.addEventListener("click", run);
+
+      function render(notifications) {
+        if (!notifications.length) {
+          results.innerHTML = '<p class="empty">No notifications generated.</p>';
+          return;
+        }
+        results.innerHTML = "";
+        notifications.forEach((n) => {
+          const div = document.createElement("div");
+          div.className = "notif";
+
+          const tag = document.createElement("div");
+          tag.className = "angle-tag";
+          tag.textContent = n.angle;
+
+          const title = document.createElement("div");
+          title.className = "notif-title";
+          title.textContent = n.title;
+
+          const body = document.createElement("div");
+          body.className = "notif-body";
+          body.textContent = n.body;
+
+          const meta = document.createElement("div");
+          meta.className = "notif-meta";
+
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "copy-btn";
+          copyBtn.textContent = "Copy";
+          copyBtn.addEventListener("click", () => {
+            navigator.clipboard.writeText(`${n.title}\n${n.body}`);
+            copyBtn.textContent = "Copied!";
+            copyBtn.classList.add("copied");
+            setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); }, 1500);
+          });
+
+          const counts = document.createElement("span");
+          const tOver = n.title.length > TITLE_MAX;
+          const bOver = n.body.length > BODY_MAX;
+          counts.innerHTML =
+            `<span class="${tOver ? "over" : ""}">Title ${n.title.length}/${TITLE_MAX}</span> · ` +
+            `<span class="${bOver ? "over" : ""}">Body ${n.body.length}/${BODY_MAX}</span>`;
+
+          meta.appendChild(copyBtn);
+          meta.appendChild(counts);
+          div.appendChild(tag);
+          div.appendChild(title);
+          div.appendChild(body);
+          div.appendChild(meta);
+          results.appendChild(div);
+        });
+      }
+    </script>
+  </body>
+</html>
